@@ -16,6 +16,7 @@ from utils import clean_text
 DEFAULT_CHUNK_SIZE = 400
 DEFAULT_CHUNK_OVERLAP = 50
 EMBEDDING_BATCH_SIZE = 64
+DEFAULT_OPENAI_EMBEDDING_MODEL = "text-embedding-3-small"
 
 
 def load_pdf(path: Path) -> List[Dict[str, Any]]:
@@ -122,8 +123,8 @@ def _local_hash_vector(text: str) -> np.ndarray:
     return vector
 
 
-def embed_texts(texts: List[str], model_name: str = EMBEDDING_MODEL_NAME) -> np.ndarray:
-    """Embed text locally by default; OpenAI remains an explicitly selected option."""
+def embed_texts(texts: List[str], model_name: str | None = None) -> np.ndarray:
+    """Embed locally by default; use the configured hosted model only when explicitly selected."""
     if not texts:
         return np.empty((0, EMBEDDING_DIMENSION), dtype=np.float32)
     if EMBEDDING_PROVIDER in {"local_hash", "hashing", "offline"}:
@@ -134,12 +135,20 @@ def embed_texts(texts: List[str], model_name: str = EMBEDDING_MODEL_NAME) -> np.
         raise RuntimeError("OPENAI_API_KEY is required when EMBEDDING_PROVIDER=openai")
     from openai import OpenAI
 
+    # The offline model label is not a valid OpenAI model. When the provider is
+    # explicitly switched to OpenAI without a separate model override, use the
+    # supported OpenAI embedding default instead.
+    selected_model = model_name or (
+        EMBEDDING_MODEL_NAME
+        if EMBEDDING_MODEL_NAME != "hrcompass-feature-hash-v1"
+        else DEFAULT_OPENAI_EMBEDDING_MODEL
+    )
     client = OpenAI(api_key=OPENAI_API_KEY, timeout=30.0, max_retries=1)
     vectors: List[List[float] | None] = [None] * len(texts)
     for offset in range(0, len(texts), EMBEDDING_BATCH_SIZE):
         batch = texts[offset:offset + EMBEDDING_BATCH_SIZE]
         response = client.embeddings.create(
-            model=model_name, input=batch, dimensions=EMBEDDING_DIMENSION,
+            model=selected_model, input=batch, dimensions=EMBEDDING_DIMENSION,
             encoding_format="float",
         )
         for item in response.data:
@@ -152,9 +161,9 @@ def embed_texts(texts: List[str], model_name: str = EMBEDDING_MODEL_NAME) -> np.
     return matrix
 
 
-def embed_chunks(chunk_records: List[Dict[str, Any]], model_name: str = EMBEDDING_MODEL_NAME) -> np.ndarray:
+def embed_chunks(chunk_records: List[Dict[str, Any]], model_name: str | None = None) -> np.ndarray:
     return embed_texts([row["text"] for row in chunk_records], model_name=model_name)
 
 
-def encode_query(query: str, model_name: str = EMBEDDING_MODEL_NAME) -> np.ndarray:
+def encode_query(query: str, model_name: str | None = None) -> np.ndarray:
     return embed_texts([clean_text(query)], model_name=model_name)

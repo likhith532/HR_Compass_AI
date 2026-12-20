@@ -51,3 +51,21 @@ def test_upload_rejects_unsupported_extension(monkeypatch, tmp_path):
         content_type="multipart/form-data",
     )
     assert response.status_code == 400
+
+def test_chat_rejects_missing_query():
+    response = api.app.test_client().post("/api/chat", json={})
+    assert response.status_code == 400
+    assert "query is required" in response.get_json()["error"]
+
+
+def test_chat_rejects_unknown_role():
+    response = api.app.test_client().post(
+        "/api/chat", json={"query": "What is annual leave?", "role": "Root"}
+    )
+    assert response.status_code == 400
+
+
+def test_unknown_api_route_returns_json_404():
+    response = api.app.test_client().get("/api/not-a-real-endpoint")
+    assert response.status_code == 404
+    assert response.is_json

@@ -45,7 +45,8 @@ def _topic_match(sentence: str,topic: str|None)->bool:
 
 def _clean_sentence(sentence: str)->str:
     sentence=re.sub(r"^\[Source:[^\]]*\]\s*","",sentence,flags=re.I)
-    sentence=re.sub(r"^\s*SECTION\s+\d+\s*:\s*[^.]*?\.\s*","",sentence,flags=re.I)
+    sentence=re.sub(r"^.*?SECTION\s+\d+\s*:\s*[A-Z][A-Z ]{1,60}\s*=*","",sentence,flags=re.I)
+    sentence=sentence.lstrip(" .|=")
     # Strip known subsection labels only; never consume the sentence body.
     sentence=re.sub(r"^\s*\d+(?:\.\d+)*\s+(?:Annual Leave|Sick Leave|Casual Leave|Maternity Leave|Paternity Leave|Annual Appraisals|Performance Improvement Plan(?:\s*\([^)]*\))?|Promotions|Professional Behaviour|Dress Code|Conflict of Interest|Confidentiality|Health Insurance|Provident Fund|Gratuity|Employee Assistance Programme|Work From Home(?: \(WFH\) Days)?|Eligibility|Equipment & Connectivity)\s*","",sentence,flags=re.I)
     sentence=re.sub(r"^\s*HRCompassAI[^.]*?\s+","",sentence,flags=re.I)

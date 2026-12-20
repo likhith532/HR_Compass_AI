@@ -6,9 +6,9 @@ HRCompassAI is a React + Flask retrieval-augmented assistant for answering quest
 
 - **Frontend:** React 19, Vite, React Router
 - **API:** Python 3.11, Flask, Flask-CORS, Gunicorn
-- **Retrieval:** Sentence Transformers `all-MiniLM-L6-v2` + FAISS
+- **Retrieval:** deterministic offline feature-hashing vectors + FAISS (no model download or API billing required)
 - **Document parsing:** pdfplumber, python-docx, TXT
-- **Answer generation:** configurable Ollama (local or remote) or OpenAI provider
+- **Answer generation:** policy-grounded extractive mode by default; optional Ollama or OpenAI providers
 - **Storage:** local `data/` by default; configure `HR_DATA_DIR` to a persistent disk path in production
 
 ## Local development
@@ -30,8 +30,9 @@ pip install -r requirements.txt
 
 Copy `.env.example` to `.env`. Choose an answer provider:
 
-- **Local Ollama:** keep `LLM_PROVIDER=ollama`, start Ollama, and pull the configured model (default `phi3`).
-- **OpenAI:** set `LLM_PROVIDER=openai`, `OPENAI_API_KEY`, and optionally `OPENAI_MODEL`.
+- **Free/offline default:** keep `EMBEDDING_PROVIDER=local_hash` and `LLM_PROVIDER=extractive`. No OpenAI key, paid API credits, model download, or Ollama server is required. The extractive answerer selects relevant sentences from retrieved policy text; it is less conversational than a generative model but stays within the supplied policy context.
+- **Optional Ollama:** set `LLM_PROVIDER=ollama`, start a reachable Ollama server, and pull the configured model.
+- **Optional OpenAI:** set `EMBEDDING_PROVIDER=openai`, `LLM_PROVIDER=openai`, and configure `OPENAI_API_KEY` only if you choose to use paid APIs.
 
 Set `ADMIN_API_TOKEN` to a random secret with at least 32 characters. Without it, document-management endpoints remain disabled. Never commit `.env` or expose the admin token in a `VITE_*` variable.
 
@@ -68,11 +69,11 @@ Vite runs at `http://localhost:5173` and proxies `/api` to Flask.
 A `render.yaml` Blueprint is included. It builds the React app and serves the compiled frontend and Flask API from one web service. It also provisions a persistent disk for uploaded documents, the FAISS index, metadata, and the embedding-model cache.
 
 1. Push this branch and create a Render Blueprint from the repository, or configure a Python web service using the commands in `render.yaml`.
-2. Set the secret `OPENAI_API_KEY` in Render. The Blueprint generates `ADMIN_API_TOKEN`; retrieve it from the service environment to sign in to the HR admin workspace.
+2. The Blueprint defaults to offline feature hashing and extractive answers; no OpenAI secret is required. It generates `ADMIN_API_TOKEN`; retrieve it from the service environment to sign in to the HR admin workspace.
 3. Deploy and verify `/health` and `/api/health`.
 4. Upload the company's policy files and rebuild the index after the first deployment.
 
-The included Blueprint uses the OpenAI provider. If you prefer a hosted Ollama endpoint, change `LLM_PROVIDER` to `ollama`, set `OLLAMA_BASE_URL` to a reachable HTTPS endpoint, and configure the matching model. Do not point a hosted service at `localhost` unless Ollama runs in the same container.
+The included Blueprint uses offline providers by default. To opt into a paid OpenAI provider, explicitly change the provider environment variables and add a valid API key. To use Ollama, set `LLM_PROVIDER=ollama`, set `OLLAMA_BASE_URL` to a reachable endpoint, and configure the matching model.
 
 **Persistent storage note:** Render persistent disks require a paid service plan. Do not remove the disk or change `HR_DATA_DIR` after uploading real policy documents unless you have backed up the data. The default repository-local `data/` directory is suitable for local development only; ephemeral deployment filesystems can be lost on restart/redeploy.
 

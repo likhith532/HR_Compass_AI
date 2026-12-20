@@ -1,17 +1,16 @@
-"""Document loading, chunking, and low-memory hosted embedding utilities."""
+"""Document loading, chunking, and offline feature-hashing embeddings."""
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Any, Dict, List
+import hashlib
 import re
 
 import docx
 import numpy as np
 import pdfplumber
 
-from config import (
-    EMBEDDING_DIMENSION, EMBEDDING_MODEL_NAME, EMBEDDING_PROVIDER, OPENAI_API_KEY,
-)
+from config import EMBEDDING_DIMENSION, EMBEDDING_MODEL_NAME, EMBEDDING_PROVIDER, OPENAI_API_KEY
 from utils import clean_text
 
 DEFAULT_CHUNK_SIZE = 400
@@ -31,7 +30,7 @@ def load_pdf(path: Path) -> List[Dict[str, Any]]:
 
 def load_docx(path: Path) -> List[Dict[str, Any]]:
     doc = docx.Document(str(path))
-    content = "\\n".join(p.text for p in doc.paragraphs if p.text.strip())
+    content = "\n".join(p.text for p in doc.paragraphs if p.text.strip())
     text = clean_text(content)
     return [{"text": text, "source": path.name, "page": 1}] if text else []
 
@@ -65,6 +64,8 @@ def chunk_text(text: str, chunk_size: int = DEFAULT_CHUNK_SIZE, overlap: int = D
     text = clean_text(text)
     if not text:
         return []
+    if chunk_size < 1 or overlap < 0 or overlap >= chunk_size:
+        raise ValueError("chunk_size must be positive and overlap must be smaller than chunk_size")
     chunks: List[str] = []
     start = 0
     text_len = len(text)
@@ -73,7 +74,7 @@ def chunk_text(text: str, chunk_size: int = DEFAULT_CHUNK_SIZE, overlap: int = D
         if end < text_len:
             window_start = max(start, end - 80)
             window = text[window_start:min(text_len, end + 80)]
-            matches = list(re.finditer(r"[.!?]\\s", window))
+            matches = list(re.finditer(r"[.!?]\s", window))
             if matches:
                 end = window_start + matches[-1].end()
         chunk = text[start:end].strip()
@@ -100,14 +101,37 @@ def build_chunk_records(
     return records
 
 
+def _local_hash_vector(text: str) -> np.ndarray:
+    """Deterministic signed feature hashing; no model download or network required."""
+    vector = np.zeros(EMBEDDING_DIMENSION, dtype=np.float32)
+    normalized = clean_text(text).lower()
+    words = re.findall(r"[a-z0-9]+", normalized)
+    features = [(word, 1.5) for word in words]
+    padded = f"  {' '.join(words)}  "
+    for width in (3, 4, 5):
+        features.extend((padded[i:i + width], 0.35) for i in range(max(0, len(padded) - width + 1)))
+    for feature, weight in features:
+        digest = hashlib.blake2b(feature.encode("utf-8"), digest_size=8).digest()
+        number = int.from_bytes(digest, "little")
+        index = number % EMBEDDING_DIMENSION
+        sign = 1.0 if (number >> 8) & 1 else -1.0
+        vector[index] += sign * weight
+    norm = float(np.linalg.norm(vector))
+    if norm:
+        vector /= norm
+    return vector
+
+
 def embed_texts(texts: List[str], model_name: str = EMBEDDING_MODEL_NAME) -> np.ndarray:
-    """Create normalized 384-d vectors through OpenAI without loading PyTorch."""
+    """Embed text locally by default; OpenAI remains an explicitly selected option."""
     if not texts:
         return np.empty((0, EMBEDDING_DIMENSION), dtype=np.float32)
+    if EMBEDDING_PROVIDER in {"local_hash", "hashing", "offline"}:
+        return np.vstack([_local_hash_vector(text) for text in texts]).astype(np.float32)
     if EMBEDDING_PROVIDER != "openai":
         raise RuntimeError(f"Unsupported EMBEDDING_PROVIDER: {EMBEDDING_PROVIDER}")
     if not OPENAI_API_KEY:
-        raise RuntimeError("OPENAI_API_KEY is required for hosted embeddings")
+        raise RuntimeError("OPENAI_API_KEY is required when EMBEDDING_PROVIDER=openai")
     from openai import OpenAI
 
     client = OpenAI(api_key=OPENAI_API_KEY, timeout=30.0, max_retries=1)
@@ -115,9 +139,7 @@ def embed_texts(texts: List[str], model_name: str = EMBEDDING_MODEL_NAME) -> np.
     for offset in range(0, len(texts), EMBEDDING_BATCH_SIZE):
         batch = texts[offset:offset + EMBEDDING_BATCH_SIZE]
         response = client.embeddings.create(
-            model=model_name,
-            input=batch,
-            dimensions=EMBEDDING_DIMENSION,
+            model=model_name, input=batch, dimensions=EMBEDDING_DIMENSION,
             encoding_format="float",
         )
         for item in response.data:

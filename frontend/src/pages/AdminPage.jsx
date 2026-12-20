@@ -1,50 +1,69 @@
+import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { AlertTriangle } from 'lucide-react'
+import { AlertTriangle, LockKeyhole } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import Sidebar from '../components/Sidebar'
 import AdminPanel from '../components/AdminPanel'
+import { setAdminToken, verifyAdminToken } from '../services/api'
 import './AdminPage.css'
 
 export default function AdminPage({ role, setRole }) {
   const navigate = useNavigate()
+  const [token, setToken] = useState('')
+  const [authorized, setAuthorized] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const handleLogin = async (event) => {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await verifyAdminToken(token)
+      setAdminToken(token)
+      setAuthorized(true)
+      setToken('')
+    } catch (err) {
+      setAdminToken('')
+      setError(err?.response?.data?.error || 'Admin authentication failed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleLogout = () => {
+    setAdminToken('')
+    setAuthorized(false)
+  }
 
   return (
     <div className="admin-page" id="admin-page">
-      <Sidebar
-        role={role}
-        setRole={setRole}
-        chatCount={0}
-        helpfulCount={0}
-        onClearChat={() => {}}
-      />
-
+      <Sidebar role={role} setRole={setRole} chatCount={0} helpfulCount={0} onClearChat={() => {}} />
       <div className="admin-content">
         {role !== 'HR' ? (
-          /* Access denied */
-          <motion.div
-            className="access-denied"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: 'spring', stiffness: 240, damping: 22 }}
-          >
-            <div className="access-denied-icon">
-              <AlertTriangle size={32} />
-            </div>
+          <motion.div className="access-denied" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <div className="access-denied-icon"><AlertTriangle size={32} /></div>
             <h2>Access Restricted</h2>
-            <p>The Admin Panel is only available to users with the <strong>HR</strong> role.</p>
-            <p>Please switch to the HR role in the sidebar to access this section.</p>
-            <motion.button
-              className="access-denied-btn"
-              onClick={() => navigate('/')}
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.96 }}
-              id="go-to-chat-btn"
-            >
-              ← Back to Chat
-            </motion.button>
+            <p>Select the HR workspace to continue, then authenticate with the server-side admin token.</p>
+            <button className="access-denied-btn" onClick={() => navigate('/')}>Back to Chat</button>
           </motion.div>
+        ) : authorized ? (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 24px' }}>
+              <button className="access-denied-btn" onClick={handleLogout}>Lock Admin Panel</button>
+            </div>
+            <AdminPanel />
+          </>
         ) : (
-          <AdminPanel />
+          <form className="access-denied" onSubmit={handleLogin}>
+            <div className="access-denied-icon"><LockKeyhole size={32} /></div>
+            <h2>HR administrator sign-in</h2>
+            <p>Enter the private admin token configured on the server. The workspace role selector alone does not grant administrative access.</p>
+            <label htmlFor="admin-token">Admin token</label>
+            <input id="admin-token" type="password" autoComplete="current-password" value={token} onChange={(e) => setToken(e.target.value)} required style={{ width: 'min(360px, 90%)', padding: '12px', borderRadius: '8px' }} />
+            {error && <p role="alert">{error}</p>}
+            <button className="access-denied-btn" type="submit" disabled={busy || !token}>{busy ? 'Verifying…' : 'Unlock Admin Panel'}</button>
+          </form>
         )}
       </div>
     </div>

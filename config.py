@@ -14,7 +14,6 @@ VECTOR_STORE_DIR = DATA_DIR / "vector_store"
 DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
 VECTOR_STORE_DIR.mkdir(parents=True, exist_ok=True)
 
-# Seed a newly mounted data directory once. Never silently restore files later.
 if os.getenv("HR_DATA_DIR") and DATA_DIR != DEFAULT_DATA_DIR:
     seed_marker = DATA_DIR / ".hrcompass-seeded"
     if not seed_marker.exists():
@@ -28,11 +27,11 @@ if os.getenv("HR_DATA_DIR") and DATA_DIR != DEFAULT_DATA_DIR:
                 for source in seed_vectors.iterdir():
                     if source.is_file():
                         shutil.copy2(source, VECTOR_STORE_DIR / source.name)
-        seed_marker.write_text("initialized\\n", encoding="utf-8")
+        seed_marker.write_text("initialized\n", encoding="utf-8")
 
-# Use hosted embeddings on small Render instances instead of importing PyTorch.
-EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "openai").strip().lower()
-EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL_NAME", "text-embedding-3-small")
+# Offline feature hashing avoids model downloads and works within small free instances.
+EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "local_hash").strip().lower()
+EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL_NAME", "hrcompass-feature-hash-v1")
 EMBEDDING_DIMENSION = int(os.getenv("EMBEDDING_DIMENSION", "384"))
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "300"))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "50"))
@@ -40,7 +39,7 @@ TOP_K = int(os.getenv("TOP_K", "5"))
 CONFIDENCE_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", "0.25"))
 DISTANCE_THRESHOLD = float(os.getenv("DISTANCE_THRESHOLD", "2.0"))
 
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama").strip().lower()
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "extractive").strip().lower()
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")

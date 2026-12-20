@@ -95,10 +95,25 @@ def answer_with_openai(context: str, question: str) -> str:
 def generate_answer(question: str, results: List[Dict[str, Any]], context: str) -> str:
     if not context:
         return "Not available in policy"
+
     if LLM_PROVIDER == "extractive":
         return answer_with_extracts(context, question)
-    if LLM_PROVIDER == "openai":
-        return answer_with_openai(context, question)
-    if LLM_PROVIDER == "ollama":
-        return answer_with_ollama(context, question)
+
+    if LLM_PROVIDER in {"openai", "ollama"}:
+        provider_answer = (
+            answer_with_openai(context, question)
+            if LLM_PROVIDER == "openai"
+            else answer_with_ollama(context, question)
+        )
+        if not provider_answer.startswith("Error:"):
+            return provider_answer
+
+        # Keep policy Q&A available when a remote/local generation provider is
+        # temporarily unavailable (for example, exhausted API credits). The
+        # fallback uses only retrieved policy sentences and never adds facts.
+        fallback_answer = answer_with_extracts(context, question)
+        if fallback_answer != "Not available in policy":
+            return fallback_answer
+        return provider_answer
+
     return f"Error: Unsupported LLM_PROVIDER '{LLM_PROVIDER}'"

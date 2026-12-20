@@ -44,11 +44,15 @@ export default function ChatPage({ role, setRole }) {
       }
       setMessages((prev) => [...prev, botMsg])
     } catch (err) {
+      const apiMessage = err.response?.data?.error
+      const statusMessage = err.response?.status === 503
+        ? '⚠️ The policy service is temporarily unavailable. Please try again shortly.'
+        : '⚠️ Could not reach the server. Please check the connection and try again.'
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          content: '⚠️ Could not connect to the server. Please make sure the backend API is running.',
+          content: apiMessage || statusMessage,
           sources: [],
           confidence: null,
           feedback: null,
@@ -98,7 +102,7 @@ export default function ChatPage({ role, setRole }) {
           </div>
           <div className="chat-topbar-right">
             <span className="pulse-dot" />
-            <span className="chat-topbar-status">Live · {role} access</span>
+            <span className="chat-topbar-status">Workspace: {role}</span>
           </div>
         </header>
 

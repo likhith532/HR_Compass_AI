@@ -102,8 +102,8 @@ export default function Sidebar({ role, setRole, chatCount, helpfulCount, onClea
               </div>
               <p className="role-hint">
                 {role === 'HR'
-                  ? '🔓 Full access — all policy categories'
-                  : 'Access: General, Leave, Benefits, Code of Conduct'}
+                  ? 'Admin workspace — document tools require server authentication'
+                  : 'Employee workspace — category-level filtering is not enabled'}
               </p>
             </motion.div>
           )}

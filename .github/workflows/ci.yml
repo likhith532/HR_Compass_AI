@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - fix/deployment-readiness
+      - fix/policy-retrieval-accuracy
   pull_request:
     branches:
       - main

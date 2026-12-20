@@ -1,18 +1,31 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { AlertTriangle, LockKeyhole } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import Sidebar from '../components/Sidebar'
 import AdminPanel from '../components/AdminPanel'
-import { setAdminToken, verifyAdminToken } from '../services/api'
+import { getAdminToken, setAdminToken, verifyAdminToken } from '../services/api'
 import './AdminPage.css'
 
 export default function AdminPage({ role, setRole }) {
   const navigate = useNavigate()
   const [token, setToken] = useState('')
   const [authorized, setAuthorized] = useState(false)
+  const [checking, setChecking] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    const existingToken = getAdminToken()
+    if (!existingToken) {
+      setChecking(false)
+      return
+    }
+    verifyAdminToken(existingToken)
+      .then(() => setAuthorized(true))
+      .catch(() => setAdminToken(''))
+      .finally(() => setChecking(false))
+  }, [])
 
   const handleLogin = async (event) => {
     event.preventDefault()
@@ -47,6 +60,8 @@ export default function AdminPage({ role, setRole }) {
             <p>Select the HR workspace to continue, then authenticate with the server-side admin token.</p>
             <button className="access-denied-btn" onClick={() => navigate('/')}>Back to Chat</button>
           </motion.div>
+        ) : checking ? (
+          <div className="access-denied" role="status">Checking administrator session…</div>
         ) : authorized ? (
           <>
             <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 24px' }}>

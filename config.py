@@ -1,16 +1,36 @@
 """Centralized, environment-driven configuration for HRCompassAI."""
 import os
+import shutil
 from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = Path(os.getenv("HR_DATA_DIR", str(BASE_DIR / "data"))).expanduser().resolve()
+DEFAULT_DATA_DIR = BASE_DIR / "data"
+DATA_DIR = Path(os.getenv("HR_DATA_DIR", str(DEFAULT_DATA_DIR))).expanduser().resolve()
 DOCUMENTS_DIR = DATA_DIR / "documents"
 VECTOR_STORE_DIR = DATA_DIR / "vector_store"
 DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
 VECTOR_STORE_DIR.mkdir(parents=True, exist_ok=True)
+
+# On the first boot with a newly mounted persistent volume, seed the existing
+# repository policy files/index once. The marker prevents deleted documents
+# from being silently restored on later restarts.
+if os.getenv("HR_DATA_DIR") and DATA_DIR != DEFAULT_DATA_DIR:
+    seed_marker = DATA_DIR / ".hrcompass-seeded"
+    if not seed_marker.exists():
+        seed_documents = DEFAULT_DATA_DIR / "documents"
+        seed_vectors = DEFAULT_DATA_DIR / "vector_store"
+        if not any(DOCUMENTS_DIR.iterdir()) and seed_documents.is_dir():
+            for source in seed_documents.iterdir():
+                if source.is_file():
+                    shutil.copy2(source, DOCUMENTS_DIR / source.name)
+            if seed_vectors.is_dir():
+                for source in seed_vectors.iterdir():
+                    if source.is_file():
+                        shutil.copy2(source, VECTOR_STORE_DIR / source.name)
+        seed_marker.write_text("initialized\n", encoding="utf-8")
 
 EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL_NAME", "all-MiniLM-L6-v2")
 EMBEDDING_DIMENSION = 384
@@ -30,7 +50,7 @@ OLLAMA_TIMEOUT = int(os.getenv("OLLAMA_TIMEOUT", "120"))
 OLLAMA_RETRIES = int(os.getenv("OLLAMA_RETRIES", "2"))
 
 # Admin endpoints are disabled until a strong, private token is configured.
-ADMIN_API_TOKEN = os.getenv("ADMIN_API_TOKEN", "")
+ADMIN_API_TOKEN = os.getenv("ADMIN_API_TOKEN", "").strip()
 MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_LENGTH", str(16 * 1024 * 1024)))
 ALLOWED_ORIGINS = [
     origin.strip() for origin in os.getenv(

@@ -11,6 +11,7 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+export const getAdminToken = () => sessionStorage.getItem('hrcompass_admin_token') || ''
 export const setAdminToken = (token) => {
   if (token) sessionStorage.setItem('hrcompass_admin_token', token)
   else sessionStorage.removeItem('hrcompass_admin_token')

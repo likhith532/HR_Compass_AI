@@ -98,7 +98,7 @@ export default function ChatPage({ role, setRole }) {
           </div>
           <div className="chat-topbar-right">
             <span className="pulse-dot" />
-            <span className="chat-topbar-status">Live · {role} access</span>
+            <span className="chat-topbar-status">Workspace: {role}</span>
           </div>
         </header>
 

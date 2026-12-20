@@ -14,9 +14,7 @@ VECTOR_STORE_DIR = DATA_DIR / "vector_store"
 DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
 VECTOR_STORE_DIR.mkdir(parents=True, exist_ok=True)
 
-# On the first boot with a newly mounted persistent volume, seed the existing
-# repository policy files/index once. The marker prevents deleted documents
-# from being silently restored on later restarts.
+# Seed a newly mounted data directory once. Never silently restore files later.
 if os.getenv("HR_DATA_DIR") and DATA_DIR != DEFAULT_DATA_DIR:
     seed_marker = DATA_DIR / ".hrcompass-seeded"
     if not seed_marker.exists():
@@ -30,10 +28,12 @@ if os.getenv("HR_DATA_DIR") and DATA_DIR != DEFAULT_DATA_DIR:
                 for source in seed_vectors.iterdir():
                     if source.is_file():
                         shutil.copy2(source, VECTOR_STORE_DIR / source.name)
-        seed_marker.write_text("initialized\n", encoding="utf-8")
+        seed_marker.write_text("initialized\\n", encoding="utf-8")
 
-EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL_NAME", "all-MiniLM-L6-v2")
-EMBEDDING_DIMENSION = 384
+# Use hosted embeddings on small Render instances instead of importing PyTorch.
+EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "openai").strip().lower()
+EMBEDDING_MODEL_NAME = os.getenv("EMBEDDING_MODEL_NAME", "text-embedding-3-small")
+EMBEDDING_DIMENSION = int(os.getenv("EMBEDDING_DIMENSION", "384"))
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "300"))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "50"))
 TOP_K = int(os.getenv("TOP_K", "5"))
@@ -49,7 +49,6 @@ OLLAMA_TEMPERATURE = float(os.getenv("OLLAMA_TEMPERATURE", "0.2"))
 OLLAMA_TIMEOUT = int(os.getenv("OLLAMA_TIMEOUT", "120"))
 OLLAMA_RETRIES = int(os.getenv("OLLAMA_RETRIES", "2"))
 
-# Admin endpoints are disabled until a strong, private token is configured.
 ADMIN_API_TOKEN = os.getenv("ADMIN_API_TOKEN", "").strip()
 MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_LENGTH", str(16 * 1024 * 1024)))
 ALLOWED_ORIGINS = [
@@ -65,3 +64,4 @@ ROLES = {
 
 FAISS_INDEX_PATH = VECTOR_STORE_DIR / "hr_faiss.index"
 METADATA_STORE_PATH = VECTOR_STORE_DIR / "hr_metadata.json"
+EMBEDDING_MARKER_PATH = VECTOR_STORE_DIR / "embedding_config.json"

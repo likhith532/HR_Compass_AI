@@ -96,7 +96,11 @@ def roles():
 
 @app.route("/api/index-status", methods=["GET"])
 def index_status():
-    index, chunks = get_or_build_index()
+    try:
+        index, chunks = get_or_build_index()
+    except Exception:
+        app.logger.exception("Policy index initialization failed")
+        return jsonify({"error": "Policy index initialization failed. Check server logs and embedding configuration."}), 503
     if index is None:
         return jsonify({"indexed": False, "vectorCount": 0, "documentCount": 0})
     doc_names = sorted({row["source"] for row in chunks})
@@ -121,7 +125,13 @@ def chat():
     if not isinstance(role, str) or role not in ROLES:
         return jsonify({"error": "Unknown workspace role"}), 400
 
-    index, chunk_records = get_or_build_index()
+    try:
+        index, chunk_records = get_or_build_index()
+    except Exception:
+        app.logger.exception("Policy index initialization failed during chat")
+        return jsonify({
+            "error": "The policy search service is temporarily unavailable. Please check the server logs."
+        }), 503
     if index is None or not chunk_records:
         return jsonify({
             "answer": "No policy documents have been indexed yet. Please ask your HR administrator to upload documents.",

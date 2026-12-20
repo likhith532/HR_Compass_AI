@@ -35,3 +35,41 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build production Docker image
+        run: docker build --pull -t hr-compass-ai:ci .
+      - name: Start container with isolated CI storage
+        run: |
+          docker run -d --name hr-compass-ai-ci \
+            -p 10000:10000 \
+            -e PORT=10000 \
+            -e HR_DATA_DIR=/tmp/hrcompass-ci \
+            -e ADMIN_API_TOKEN=ci-only-token-0123456789-abcdefghijklmnopqrstuvwxyz \
+            -e LLM_PROVIDER=openai \
+            -e OPENAI_API_KEY=ci-placeholder-not-a-real-key \
+            hr-compass-ai:ci
+      - name: Verify container health and static frontend
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:10000/health > /tmp/health.json; then
+              break
+            fi
+            sleep 5
+          done
+          cat /tmp/health.json
+          python -c "import json; d=json.load(open('/tmp/health.json')); assert d['status']=='ok'; assert d['adminConfigured'] is True; assert d['storageWritable'] is True"
+          curl --fail --silent http://127.0.0.1:10000/ > /tmp/index.html
+          grep -q '<div id="root"></div>' /tmp/index.html
+          curl --fail --silent http://127.0.0.1:10000/api/roles > /tmp/roles.json
+          python -c "import json; d=json.load(open('/tmp/roles.json')); assert 'Employee' in d['roles'] and 'HR' in d['roles']"
+      - name: Print container logs on failure
+        if: failure()
+        run: docker logs hr-compass-ai-ci || true
+      - name: Remove CI container
+        if: always()
+        run: docker rm -f hr-compass-ai-ci || true

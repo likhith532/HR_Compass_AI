@@ -37,7 +37,9 @@ def answer_with_extracts(context: str, question: str) -> str:
         words = set(re.findall(r"[a-z0-9]+", sentence.lower()))
         overlap = len(terms & words)
         if overlap:
-            ranked.append((overlap / max(1, len(terms)), overlap, -position, sentence))
+            score = overlap / max(1, len(terms))
+            if score >= 0.20:
+                ranked.append((score, overlap, -position, sentence))
     if not ranked:
         return "Not available in policy"
     ranked.sort(reverse=True)

@@ -1,4 +1,4 @@
-"""Configurable policy-grounded LLM providers for HRCompassAI."""
+"""Policy-grounded answer providers, including a no-network extractive mode."""
 from __future__ import annotations
 import re
 from typing import List, Dict, Any
@@ -19,6 +19,30 @@ def _post_process_answer(answer: str) -> str:
     answer = re.sub(r" *\n *", "\n", answer).strip()
     answer = re.sub(r"^(Answer:\s*)", "", answer, flags=re.IGNORECASE)
     return re.sub(r"\.([A-Z])", r". \1", answer)
+
+
+def answer_with_extracts(context: str, question: str) -> str:
+    """Select relevant complete sentences from retrieved policy context only."""
+    sentences = [
+        re.sub(r"\s+", " ", part).strip()
+        for part in re.split(r"(?<=[.!?])\s+|\n+", context)
+        if part.strip()
+    ]
+    stop = {"what", "which", "when", "where", "does", "do", "the", "and", "for", "are", "is", "how", "can", "about", "our", "your", "with", "from", "that"}
+    terms = {word for word in re.findall(r"[a-z0-9]+", question.lower()) if len(word) > 2 and word not in stop}
+    ranked = []
+    for position, sentence in enumerate(sentences):
+        if sentence.lower().startswith("[source:"):
+            continue
+        words = set(re.findall(r"[a-z0-9]+", sentence.lower()))
+        overlap = len(terms & words)
+        if overlap:
+            ranked.append((overlap / max(1, len(terms)), overlap, -position, sentence))
+    if not ranked:
+        return "Not available in policy"
+    ranked.sort(reverse=True)
+    selected = [row[3] for row in ranked[:3]]
+    return _post_process_answer(" ".join(selected))
 
 
 def answer_with_ollama(context: str, question: str) -> str:
@@ -61,6 +85,8 @@ def answer_with_openai(context: str, question: str) -> str:
 def generate_answer(question: str, results: List[Dict[str, Any]], context: str) -> str:
     if not context:
         return "Not available in policy"
+    if LLM_PROVIDER == "extractive":
+        return answer_with_extracts(context, question)
     if LLM_PROVIDER == "openai":
         return answer_with_openai(context, question)
     if LLM_PROVIDER == "ollama":

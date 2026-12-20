@@ -1,4 +1,9 @@
+import json
+from pathlib import Path
+
+from retriever import retrieve_chunks
 from system_llm import answer_with_extracts, generate_answer
+from utils import build_context
 
 
 def test_extractive_answer_uses_only_matching_policy_sentences():
@@ -89,3 +94,18 @@ def test_ollama_provider_failure_falls_back_to_policy_extracts(monkeypatch):
     answer = generate_answer("How many sick leave days are employees entitled to?", [],
       "Employees are entitled to 12 days of paid sick leave per year.")
     assert "12 days" in answer
+
+
+def test_real_stored_metadata_returns_complete_annual_leave_answer_without_reindexing():
+    root = Path(__file__).resolve().parents[1]
+    metadata_path = root / 'data' / 'vector_store' / 'hr_metadata.json'
+    records = json.loads(metadata_path.read_text(encoding='utf-8'))
+    query = 'What are the annual leave entitlement and carry-forward rules?'
+    retrieved = retrieve_chunks(query, None, records, top_k=3)
+    context = build_context(retrieved, max_chars=4000)
+    answer = answer_with_extracts(context, query)
+    assert '21 days' in answer
+    assert '10 days' in answer
+    assert '12 days of paid sick leave' not in answer
+    assert '6 days of casual leave' not in answer
+    assert 'HRCompassAI' not in answer

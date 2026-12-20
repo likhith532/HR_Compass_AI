@@ -10,6 +10,9 @@ RUN npm run build
 FROM python:3.11.9-slim-bookworm AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    OMP_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
     HF_HOME=/var/data/huggingface
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \

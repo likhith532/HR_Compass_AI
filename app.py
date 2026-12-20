@@ -138,10 +138,16 @@ def chat():
             "sources": [], "confidence": 0.0, "found": False,
         })
 
-    retrieved = retrieve_chunks(
-        query=query, index=index, chunk_records=chunk_records,
-        top_k=TOP_K, threshold=SIMILARITY_THRESHOLD,
-    )
+    try:
+        retrieved = retrieve_chunks(
+            query=query, index=index, chunk_records=chunk_records,
+            top_k=TOP_K, threshold=SIMILARITY_THRESHOLD,
+        )
+    except Exception:
+        app.logger.exception("Policy retrieval failed")
+        return jsonify({
+            "error": "Policy search is temporarily unavailable. Please try again shortly."
+        }), 503
     if not retrieved:
         return jsonify({
             "answer": "This information is not available in the company policy documents.",

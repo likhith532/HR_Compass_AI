@@ -108,7 +108,9 @@ def index_status():
 
 @app.route("/api/chat", methods=["POST"])
 def chat():
-    body = request.get_json(silent=True) or {}
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        body = {}
     query = body.get("query") if isinstance(body.get("query"), str) else ""
     query = query.strip()
     role = body.get("role", "Employee")
@@ -116,7 +118,7 @@ def chat():
         return jsonify({"error": "query is required"}), 400
     if len(query) > 4000:
         return jsonify({"error": "query must be 4000 characters or fewer"}), 400
-    if role not in ROLES:
+    if not isinstance(role, str) or role not in ROLES:
         return jsonify({"error": "Unknown workspace role"}), 400
 
     index, chunk_records = get_or_build_index()
@@ -160,7 +162,9 @@ def chat():
 def admin_session():
     if len(ADMIN_API_TOKEN.strip()) < 32:
         return jsonify({"error": "Admin access is not configured on this server."}), 503
-    body = request.get_json(silent=True) or {}
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        body = {}
     token = body.get("token") if isinstance(body.get("token"), str) else ""
     if not token or not hmac.compare_digest(token, ADMIN_API_TOKEN):
         return jsonify({"error": "Invalid administrator token."}), 401

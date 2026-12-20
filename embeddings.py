@@ -110,7 +110,7 @@ def embed_texts(texts: List[str], model_name: str = EMBEDDING_MODEL_NAME) -> np.
         raise RuntimeError("OPENAI_API_KEY is required for hosted embeddings")
     from openai import OpenAI
 
-    client = OpenAI(api_key=OPENAI_API_KEY)
+    client = OpenAI(api_key=OPENAI_API_KEY, timeout=30.0, max_retries=1)
     vectors: List[List[float] | None] = [None] * len(texts)
     for offset in range(0, len(texts), EMBEDDING_BATCH_SIZE):
         batch = texts[offset:offset + EMBEDDING_BATCH_SIZE]

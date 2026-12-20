@@ -50,8 +50,8 @@ jobs:
             -e PORT=10000 \
             -e HR_DATA_DIR=/tmp/hrcompass-ci \
             -e ADMIN_API_TOKEN=ci-only-token-0123456789-abcdefghijklmnopqrstuvwxyz \
-            -e LLM_PROVIDER=openai \
-            -e OPENAI_API_KEY=ci-placeholder-not-a-real-key \
+            -e LLM_PROVIDER=extractive \
+            -e EMBEDDING_PROVIDER=local_hash \
             hr-compass-ai:ci
       - name: Verify container health and static frontend
         run: |
@@ -67,6 +67,8 @@ jobs:
           grep -q '<div id="root"></div>' /tmp/index.html
           curl --fail --silent http://127.0.0.1:10000/api/roles > /tmp/roles.json
           python -c "import json; d=json.load(open('/tmp/roles.json')); assert 'Employee' in d['roles'] and 'HR' in d['roles']"
+          curl --fail --silent http://127.0.0.1:10000/api/index-status > /tmp/index.json
+          python -c "import json; d=json.load(open('/tmp/index.json')); assert d['indexed'] is True and d['vectorCount'] > 0"
       - name: Print container logs on failure
         if: failure()
         run: docker logs hr-compass-ai-ci || true

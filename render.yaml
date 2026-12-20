@@ -10,20 +10,14 @@ services:
     envVars:
       - key: HR_DATA_DIR
         value: /tmp/hrcompass
-      - key: HF_HOME
-        value: /tmp/huggingface
       - key: LLM_PROVIDER
-        value: openai
+        value: extractive
       - key: EMBEDDING_PROVIDER
-        value: openai
+        value: local_hash
       - key: EMBEDDING_MODEL_NAME
-        value: text-embedding-3-small
+        value: hrcompass-feature-hash-v1
       - key: EMBEDDING_DIMENSION
         value: "384"
-      - key: OPENAI_API_KEY
-        sync: false
-      - key: OPENAI_MODEL
-        value: gpt-4o-mini
       - key: ADMIN_API_TOKEN
         generateValue: true
       - key: MAX_CONTENT_LENGTH

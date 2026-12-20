@@ -93,7 +93,7 @@ def retrieve_chunks(query: str,index: faiss.Index,chunk_records: List[Dict[str, 
             q=encode_query(query); k=min(max(top_k*8,top_k),len(chunk_records),index.ntotal)
             scores,ids=index.search(q,k)
             vector_scores={int(i):float(s) for s,i in zip(scores[0],ids[0]) if 0<=int(i)<len(chunk_records)}
-        except (ValueError,RuntimeError): pass
+        except (ValueError,RuntimeError,AssertionError): pass
     topic=_topic(query); ranked=[]
     for idx,row in enumerate(chunk_records):
         body=str(row.get("text","")); lexical=_lexical_relevance(query,body); sim=vector_scores.get(idx,0.0)

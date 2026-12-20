@@ -57,6 +57,10 @@ def answer_with_extracts(context: str, question: str) -> str:
         if re.search(r"sample hr policy document|^company:|^document:|={8,}", sentence, re.I):
             continue
         words = _meaningful_terms(sentence)
+        normalized_question = " ".join(re.findall(r"[a-z0-9]+", question.lower()))
+        normalized_sentence = " ".join(re.findall(r"[a-z0-9]+", sentence.lower()))
+        if "performance review" in normalized_question and "performance review" not in normalized_sentence:
+            continue
         overlap = len(terms & words)
         coverage = overlap / len(terms)
         if overlap:

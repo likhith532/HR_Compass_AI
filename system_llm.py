@@ -22,7 +22,7 @@ def _post_process_answer(answer: str) -> str:
 
 
 def answer_with_extracts(context: str, question: str) -> str:
-    """Select relevant complete sentences from retrieved policy context only."""
+    """Select only strongly relevant complete sentences from retrieved policy context."""
     sentences = [
         re.sub(r"\s+", " ", part).strip()
         for part in re.split(r"(?<=[.!?])\s+|\n+", context)
@@ -38,12 +38,20 @@ def answer_with_extracts(context: str, question: str) -> str:
         overlap = len(terms & words)
         if overlap:
             score = overlap / max(1, len(terms))
-            if score >= 0.20:
-                ranked.append((score, overlap, -position, sentence))
+            ranked.append((score, overlap, -position, sentence))
     if not ranked:
         return "Not available in policy"
-    ranked.sort(reverse=True)
-    selected = [row[3] for row in ranked[:3]]
+
+    # Avoid padding an answer with loosely related sentences that happen to
+    # share generic terms such as "employees" or "eligible". Keep only sentences
+    # with substantial coverage of the question's meaningful terms.
+    best_score = max(row[0] for row in ranked)
+    selected = [
+        row[3] for row in sorted(ranked, reverse=True)
+        if row[0] >= max(0.5, best_score * 0.65)
+    ][:3]
+    if not selected:
+        return "Not available in policy"
     return _post_process_answer(" ".join(selected))
 
 

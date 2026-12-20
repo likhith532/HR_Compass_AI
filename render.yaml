@@ -14,6 +14,12 @@ services:
         value: /tmp/huggingface
       - key: LLM_PROVIDER
         value: openai
+      - key: EMBEDDING_PROVIDER
+        value: openai
+      - key: EMBEDDING_MODEL_NAME
+        value: text-embedding-3-small
+      - key: EMBEDDING_DIMENSION
+        value: "384"
       - key: OPENAI_API_KEY
         sync: false
       - key: OPENAI_MODEL

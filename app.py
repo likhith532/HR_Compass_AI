@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+import os
 from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
@@ -81,7 +82,7 @@ def health():
         "status": "ok",
         "service": "HRCompassAI",
         "adminConfigured": len(ADMIN_API_TOKEN.strip()) >= 32,
-        "storageWritable": DOCUMENTS_DIR.exists() and DOCUMENTS_DIR.is_dir(),
+        "storageWritable": DOCUMENTS_DIR.exists() and DOCUMENTS_DIR.is_dir() and os.access(DOCUMENTS_DIR, os.W_OK),
     })
 
 
@@ -257,6 +258,11 @@ def admin_rebuild():
     except Exception:
         app.logger.exception("Index rebuild failed")
         return jsonify({"error": "Index rebuild failed. Check the server logs."}), 500
+
+
+@app.route("/api/<path:path>")
+def unknown_api_route(path):
+    return jsonify({"error": "API endpoint not found."}), 404
 
 
 @app.route("/", defaults={"path": ""})
